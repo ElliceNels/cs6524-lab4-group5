@@ -1,28 +1,16 @@
-import os
-from os import path as opath
+from pathlib import Path
 
-from mypylibs.optical_flow import optical_flow
-
-ROOT_IN = 'in'
-ROOT_OUT = 'out'
-EXT = 'mp4'
-
-def main(case: int):
-
-    in_path = opath.join(ROOT_IN, f'{case:02}.{EXT}')
-    if not opath.exists(in_path):
-        raise FileNotFoundError(in_path)
-
-    os.makedirs(ROOT_OUT, exist_ok=True)
-    optical_flow(in_path, opath.join(ROOT_OUT, f'{case:02}_of.{EXT}'))
+from mypylibs.optical_flow import compute_optical_flow
+from mypylibs.tracking import track_object
 
 
 if __name__ == '__main__':
-
-    case = 0
-    while(True):
-        case += 1
-        try:
-            main(case)
-        except FileNotFoundError:
-            break
+    root = Path(__file__).resolve().parent
+    out = root / 'out'
+    out.mkdir(exist_ok=True)
+    for video in sorted((root / 'in').glob('*.mp4')):
+        measurements = compute_optical_flow(video, out)
+        tracker = track_object(video, measurements, out)
+        for event in tracker.reacquisitions:
+            print(f'{video.name}: reacquired at frame {event.frame} after {event.gap} frames, '
+                  f'prediction error {event.error:.1f} px')
